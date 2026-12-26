@@ -312,7 +312,7 @@
         "brandAlt": "Amanah logo",
         "brandName": "Amanah",
         "brandSubtitle": "Shariah Cooperative Treasury",
-        "headline": "Halal Savings, Joint Investment & Interest-Free Qard Hasan",
+        "headline": "Halal Savings\nJoint Investment\nInterest-Free Qard Hasan",
         "subtitlePrimary": "Savings, Investment & Interest-Free Loan Fund",
         "subtitleSecondary": "Shariah-governed cooperative treasury",
         "termLabel": "Term: {startYear} - {endYear}",
@@ -329,6 +329,7 @@
         "investLabel": "Halal Investment",
         "investValue": "{pct}% consent",
         "investSub": "By member approval",
+        "visionTag": "VISION-{year}",
         "progressAria": "{vision} progress {pct}%"
       },
       "terms": {

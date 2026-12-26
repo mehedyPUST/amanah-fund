@@ -121,8 +121,8 @@ export function Hero({
         badgeText={tHero('officialNameBadge')}
         className="animate__animated animate__fadeIn animate__faster"
         actions={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <Link
                 href={user ? '/dashboard' : '/signup-and-agreement'}
                 className="group min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white dark:from-[#00ed64] dark:to-[#13aa52] dark:hover:from-[#71f6a8] dark:hover:to-[#13aa52] dark:text-[#00151f] classic:from-[#f85606] classic:to-[#e04800] classic:hover:from-[#e04800] classic:hover:to-[#c43c00] classic:text-white shadow-sm shadow-emerald-700/20 dark:shadow-black/25 classic:shadow-[#f85606]/25 active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
@@ -151,7 +151,7 @@ export function Hero({
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
               {!authChecking && user && user.status === 'active' && (
                 <button
                   type="button"

@@ -399,7 +399,9 @@ export function AmanahDynamicBanner({
   const computed = useMemo(() => {
     const startYear = parseYear(projectStartDate) ?? 2027;
     const endYear = parseYear(maturityDate) ?? 2036;
-    const visionTag = `VISION-${String(endYear).slice(-2)}`;
+    const visionTag = tBanner('visionTag', {
+      year: toLocaleDigits(String(endYear).slice(-2), locale),
+    });
     const safeDenom = voteThresholdDenominator > 0 ? voteThresholdDenominator : 4;
     const safeNum = voteThresholdNumerator > 0 ? voteThresholdNumerator : 3;
     const votePct = Math.round((safeNum / safeDenom) * 100);
@@ -424,6 +426,7 @@ export function AmanahDynamicBanner({
     maxMembersCap,
     monthlyContributionAmount,
     projectStartDate,
+    tBanner,
     voteThresholdDenominator,
     voteThresholdNumerator,
   ]);
@@ -438,12 +441,12 @@ export function AmanahDynamicBanner({
     >
       <GeometricPatternBackground />
 
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch p-5 sm:p-7 lg:px-9 lg:py-7">
-        {/* Left Column: Clean Brand Mark, Display Headline, Single Concise Line & Actions */}
-        <div className="lg:col-span-7 flex flex-col justify-between gap-5 min-w-0">
-          <div className="space-y-5">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-center p-5 sm:p-7 lg:px-9 lg:py-7">
+        {/* Left Column: Symmetrical Center-Aligned Brand Mark, 3-Line Headline, Supporting Line & Actions */}
+        <div className="flex flex-col items-center justify-center text-center gap-4 min-w-0">
+          <div className="flex flex-col items-center gap-4">
             {/* Minimal Brand Lockup */}
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center justify-center gap-3 min-w-0">
               <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#047857] dark:bg-gradient-to-br dark:from-[#065f46] dark:to-[#042f2e] dark:ring-1 dark:ring-[#13aa52]/35 classic:bg-[#f85606] shadow-sm shadow-emerald-900/15 classic:shadow-[#f85606]/25 flex items-center justify-center shrink-0 overflow-hidden transition-colors duration-300">
                 {!logoFailed ? (
                   <img
@@ -456,7 +459,7 @@ export function AmanahDynamicBanner({
                   <span className="font-bold text-base text-white">أ</span>
                 )}
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 text-left">
                 <div className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white classic:text-[#212121] leading-tight">
                   {tBanner('brandName')}
                 </div>
@@ -467,27 +470,27 @@ export function AmanahDynamicBanner({
             </div>
 
             {/* Display Headline & Single Supporting Line */}
-            <div className="space-y-2.5">
-              <h1 className="font-display text-[1.65rem] sm:text-[2.1rem] xl:text-[2.4rem] font-extrabold leading-[1.2] tracking-[-0.015em] text-[#064e3b] dark:text-[#71f6a8] classic:text-[#2b1408] text-balance max-w-2xl">
+            <div className="space-y-2.5 flex flex-col items-center">
+              <h1 className="font-display text-[1.65rem] sm:text-[2.1rem] xl:text-[2.4rem] font-extrabold leading-[1.18] tracking-[-0.015em] text-[#064e3b] dark:text-[#71f6a8] classic:text-[#2b1408] whitespace-pre-line text-center max-w-xl">
                 {displayHeadline}
               </h1>
-              <p className="text-sm sm:text-[14.5px] font-medium text-slate-700 dark:text-[#d4e0e7] classic:text-[#4e392f] leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-[14.5px] font-medium text-slate-700 dark:text-[#d4e0e7] classic:text-[#4e392f] leading-relaxed text-center max-w-lg">
                 {displaySubtitle}
               </p>
             </div>
           </div>
 
-          {/* Integrated Action Row */}
+          {/* Integrated Centered Action Row */}
           {actions && (
-            <div className="pt-4 border-t border-emerald-900/12 dark:border-white/12 classic:border-[#f85606]/15">
+            <div className="w-full max-w-lg pt-4 border-t border-emerald-900/12 dark:border-white/12 classic:border-[#f85606]/15 flex justify-center">
               {actions}
             </div>
           )}
         </div>
 
         {/* Right Column: Compact Translucent Theme-Aware Project Summary Glass Card */}
-        <div className="lg:col-span-5 flex lg:justify-end">
-          <div className="w-full max-w-md lg:max-w-none rounded-2xl border border-emerald-700/18 dark:border-[#13aa52]/28 classic:border-[#f85606]/20 bg-white/80 dark:bg-[#042330]/72 classic:bg-white/85 backdrop-blur-md p-4 sm:px-5 sm:py-4 shadow-[0_12px_30px_-16px_rgba(4,120,87,0.16)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.45)] classic:shadow-[0_12px_28px_-16px_rgba(248,86,6,0.14)] flex flex-col justify-between gap-0 transition-colors duration-300">
+        <div className="flex justify-center lg:justify-end">
+          <div className="w-full max-w-md lg:max-w-[470px] rounded-2xl border border-emerald-700/18 dark:border-[#13aa52]/28 classic:border-[#f85606]/20 bg-white/80 dark:bg-[#042330]/72 classic:bg-white/85 backdrop-blur-md p-4 sm:px-5 sm:py-4 shadow-[0_12px_30px_-16px_rgba(4,120,87,0.16)] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.45)] classic:shadow-[0_12px_28px_-16px_rgba(248,86,6,0.14)] flex flex-col justify-between gap-0 transition-colors duration-300">
             {/* Summary Header */}
             <div className="pb-2 border-b border-emerald-900/10 dark:border-white/15 classic:border-[#f85606]/14 flex items-center justify-between gap-2">
               <h2 className="text-xs sm:text-[13px] font-semibold tracking-wide text-emerald-800 dark:text-[#71f6a8] classic:text-[#c43c00]">

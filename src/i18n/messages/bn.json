@@ -312,11 +312,11 @@
         "brandAlt": "আমানাহ্ লোগো",
         "brandName": "আমানাহ্",
         "brandSubtitle": "শরিয়াহ সমবায় তহবিল",
-        "headline": "হালাল সঞ্চয়, যৌথ বিনিয়োগ ও সুদমুক্ত কর্জে হাসানা",
+        "headline": "হালাল সঞ্চয়\nযৌথ বিনিয়োগ\nসুদমুক্ত কর্জে হাসানা",
         "subtitlePrimary": "সঞ্চয়, বিনিয়োগ ও সুদমুক্ত ঋণ তহবিল",
         "subtitleSecondary": "Savings, Investment & Interest-Free Fund",
         "termLabel": "মেয়াদ: {startYear} - {endYear}",
-        "summaryHeading": "Project Summary",
+        "summaryHeading": "প্রকল্প সারসংক্ষেপ",
         "monthlyLabel": "মাসিক সঞ্চয়",
         "monthlyValue": "{amount} / শেয়ার",
         "monthlySub": "প্রতি শেয়ারে সঞ্চয়",
@@ -329,6 +329,7 @@
         "investLabel": "হালাল বিনিয়োগ",
         "investValue": "{pct}% সম্মতি",
         "investSub": "সদস্যদের যৌথ অনুমোদনে",
+        "visionTag": "ভিশন-{year}",
         "progressAria": "{vision} অগ্রগতি {pct}%"
       },
       "terms": {
