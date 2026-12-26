@@ -2623,11 +2623,11 @@ export function CommitteeDeskView({
 
         {/* Mobile compact balance strip only when tab rail needs full width (3+ tabs) */}
         {visibleTabs.length > 2 && (
-          <div className="flex sm:hidden items-center justify-between text-xs pt-0.5">
-            <span className="text-slate-500 dark:text-slate-400 font-medium">
+          <div className="flex sm:hidden items-center justify-between px-4 py-2.5 rounded-2xl amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] text-xs">
+            <span className="text-emerald-800 dark:text-emerald-300 font-semibold">
               {isBn ? 'তহবিল ব্যালেন্স' : 'Fund Balance'}
             </span>
-            <span className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+            <span className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-[#00ED64]">
               {loading ? (
                 <Skeleton width={76} height={16} />
               ) : (
@@ -4063,23 +4063,23 @@ export function CommitteeDeskView({
             }
             ledgerContent={
               <div>
-                <div className="px-4 py-4 sm:px-6 border-b border-slate-200/75 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                <div className="px-4 py-3.5 sm:px-5 border-b border-slate-200/75 dark:border-slate-800/80 bg-white/55 dark:bg-slate-950/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                       {t('p2pLedgerHeading', { count: filteredP2pAssignments.length })}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {t('p2pLedgerDesc')}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
                     <select
                       aria-label={t('p2pFilterTypeAria')}
                       value={p2pTypeFilter}
                       onChange={(e) =>
                         setP2pTypeFilter(e.target.value as 'all' | P2pAssignmentPaymentType)
                       }
-                      className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                      className="min-h-[42px] sm:min-h-[34px] px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
                     >
                       <option value="all">{t('p2pFilterAllTypes')}</option>
                       <option value="contribution">{t('p2pTypeContribution')}</option>
@@ -4091,7 +4091,7 @@ export function CommitteeDeskView({
                       onChange={(e) =>
                         setP2pStatusFilter(e.target.value as 'all' | P2pAssignmentStatus)
                       }
-                      className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                      className="min-h-[42px] sm:min-h-[34px] px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
                     >
                       <option value="all">{t('p2pFilterAllStatuses')}</option>
                       <option value="assigned">{t('p2pStatusAssigned')}</option>
@@ -4103,9 +4103,9 @@ export function CommitteeDeskView({
                 </div>
 
                 {p2pAssignmentsQuery.isPending ? (
-                  <div className="p-4 sm:p-6 space-y-2.5">
-                    <Skeleton height={60} borderRadius={8} />
-                    <Skeleton height={60} borderRadius={8} />
+                  <div className="p-4 sm:p-5 space-y-2.5">
+                    <Skeleton height={60} borderRadius={10} />
+                    <Skeleton height={60} borderRadius={10} />
                   </div>
                 ) : filteredP2pAssignments.length === 0 ? (
                   <div className="px-6 py-12 text-xs text-center text-slate-500 dark:text-slate-400">
@@ -4134,9 +4134,9 @@ export function CommitteeDeskView({
                       return (
                         <div
                           key={item.id}
-                          className="px-4 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                          className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                         >
-                          <div className="space-y-1 text-xs min-w-0">
+                          <div className="space-y-1.5 text-xs min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span
                                 className={`font-medium ${
@@ -4253,12 +4253,12 @@ export function CommitteeDeskView({
 
                             {item.assigneeResponseStatus && (
                               <div
-                                className={`mt-2 rounded-xl border p-2.5 space-y-1 text-xs ${
+                                className={`mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 pl-3 py-1 space-y-1 text-xs ${
                                   item.assigneeNeedsReassignment
-                                    ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/75 dark:bg-rose-950/30 text-rose-900 dark:text-rose-100'
+                                    ? 'text-rose-900 dark:text-rose-100'
                                     : item.assigneeResponseStatus === 'will_pay'
-                                      ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/60 dark:bg-emerald-950/25 text-emerald-900 dark:text-emerald-100'
-                                      : 'border-sky-200 dark:border-sky-800/70 bg-sky-50/60 dark:bg-sky-950/25 text-sky-900 dark:text-sky-100'
+                                      ? 'text-emerald-900 dark:text-emerald-100'
+                                      : 'text-sky-900 dark:text-sky-100'
                                 }`}
                               >
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
@@ -4318,15 +4318,15 @@ export function CommitteeDeskView({
                           </div>
 
                           {canActAsAccountsCommittee && item.status === 'assigned' && (
-                            <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-1.5 shrink-0">
+                            <div className="flex flex-row sm:flex-col items-stretch sm:items-end gap-2 shrink-0 pt-1 sm:pt-0">
                               {item.assigneeNeedsReassignment && (
                                 <button
                                   type="button"
                                   disabled={modalBusy}
                                   onClick={() => confirmReassignP2pAssignment(item)}
-                                  className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
+                                  className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[34px] px-3.5 py-2 sm:py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                                 >
-                                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   <span>{tP2pResp('ledgerReassignBtn')}</span>
                                 </button>
                               )}
@@ -4334,16 +4334,17 @@ export function CommitteeDeskView({
                                 type="button"
                                 disabled={modalBusy}
                                 onClick={() => confirmCancelP2pAssignment(item)}
-                                className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[34px] px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/80 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                               >
-                                <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                <Ban className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span>{tCommon('cancel')}</span>
                               </button>
                             </div>
                           )}
                           {canActAsAccountsCommittee && item.status === 'submitted' && (
-                            <span className="px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-[11px] font-medium shrink-0">
-                              {t('p2pPaidCancelLockedBadge')}
+                            <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400 text-xs font-medium shrink-0 sm:pt-0.5">
+                              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{t('p2pPaidCancelLockedBadge')}</span>
                             </span>
                           )}
                         </div>
