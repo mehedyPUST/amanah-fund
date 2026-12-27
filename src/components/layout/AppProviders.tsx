@@ -64,6 +64,7 @@ import {
   type IncomingForegroundPush,
 } from '../../utils/pushNotificationClient.ts';
 import { installGlobalMobileHaptics, triggerHaptic } from '../../utils/haptics.ts';
+import { installGlobalFilterBarAutoScroll } from '../../utils/scrollFilterBar.ts';
 import { ForcePasswordChangeModal } from '../auth/ForcePasswordChangeModal.tsx';
 import { OfflineIndicator } from './OfflineIndicator.tsx';
 import { PwaBootSplash } from './PwaBootSplash.tsx';
@@ -157,7 +158,12 @@ export function AppProviders({
 
   useEffect(() => {
     setMotionMounted(true);
-    return installGlobalMobileHaptics();
+    const cleanupHaptics = installGlobalMobileHaptics();
+    const cleanupFilterScroll = installGlobalFilterBarAutoScroll();
+    return () => {
+      cleanupHaptics();
+      cleanupFilterScroll();
+    };
   }, []);
 
   const [updateAvailable, setUpdateAvailable] = useState(false);
