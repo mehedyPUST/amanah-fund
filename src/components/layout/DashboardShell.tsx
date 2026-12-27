@@ -2494,13 +2494,13 @@ export function DashboardShell() {
       {/* GRID 4: Multi-Page Dashboard Content */}
       <main
         data-surface="app"
-        className="lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/68 lg:dark:bg-[#001E2B]/62 classic:lg:bg-[#eff0f5]/68 lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:shadow-[0_8px_26px_-14px_rgba(15,23,42,0.09)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
+        className="relative lg:col-start-2 lg:row-start-2 min-w-0 min-h-0 w-full flex-1 flex flex-col lg:pl-4 lg:pr-2.5 lg:bg-[#eaf0f6]/68 lg:dark:bg-[#001E2B]/62 classic:lg:bg-[#eff0f5]/68 lg:rounded-2xl lg:border lg:border-slate-300/80 lg:dark:border-[#163948] classic:lg:border-[#e5e7eb] lg:shadow-[0_8px_26px_-14px_rgba(15,23,42,0.09)] dark:lg:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.68)] overflow-hidden"
       >
+        <PullToRefreshIndicator {...pullToRefresh} />
         <div
           ref={mainScrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 pb-6 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pt-4 sm:pb-6 lg:px-0 lg:pr-1.5 lg:pt-4 lg:pb-5"
         >
-          <PullToRefreshIndicator {...pullToRefresh} />
           <div className="w-full space-y-3 sm:space-y-4 overflow-x-clip">
           {/* Top Alerts: Loan Decisions & Live Pending Ballots */}
           <DashboardTopAlerts

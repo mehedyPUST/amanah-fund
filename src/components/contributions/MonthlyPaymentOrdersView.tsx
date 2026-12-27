@@ -388,7 +388,7 @@ export function MonthlyPaymentOrdersView({
   const centralAccount = report?.centralAccount ?? config?.centralAccount ?? null;
 
   return (
-    <div className={embedded ? 'space-y-4 p-4 sm:p-6' : 'space-y-4'}>
+    <div className={embedded ? 'space-y-3 sm:space-y-4 p-3 sm:p-5' : 'space-y-3 sm:space-y-4'}>
       {/* Header Toolbar */}
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -437,28 +437,26 @@ export function MonthlyPaymentOrdersView({
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4 sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-[#113142] text-slate-700 dark:text-sky-300 border border-slate-200/70 dark:border-[#244A5C]">
-                  <ClipboardList className="h-4 w-4" />
-                </div>
-                <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
-                  {t('subtitle')}
-                </p>
+        <div className="rounded-2xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white/95 dark:bg-[#0B2330] p-3 sm:p-4">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/60">
+                <ClipboardList className="h-3.5 w-3.5" />
               </div>
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug line-clamp-2">
+                {t('subtitle')}
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center justify-between lg:justify-end gap-1.5 sm:gap-2">
               {/* Month Switcher */}
-              <div className="flex items-center rounded-lg border border-slate-200 dark:border-[#234556] bg-slate-50 dark:bg-[#071A24] overflow-hidden">
+              <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-[#234556] bg-slate-50/80 dark:bg-[#071A24] overflow-hidden min-w-0">
                 <button
                   type="button"
                   onClick={() => shiftMonth(-1)}
                   disabled={!canGoPrev || query.isFetching}
                   aria-label={t('controls.prevMonth')}
-                  className="flex h-10 w-10 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                  className="flex h-9 w-8 shrink-0 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -469,7 +467,7 @@ export function MonthlyPaymentOrdersView({
                     setSelectedMonth(e.target.value);
                   }}
                   aria-label={t('controls.selectMonth')}
-                  className="h-10 bg-transparent px-2 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                  className="h-9 bg-transparent px-1.5 sm:px-2.5 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer min-w-0"
                 >
                   {availableMonths.map((ym) => (
                     <option
@@ -486,34 +484,41 @@ export function MonthlyPaymentOrdersView({
                   onClick={() => shiftMonth(1)}
                   disabled={!canGoNext || query.isFetching}
                   aria-label={t('controls.nextMonth')}
-                  className="flex h-10 w-10 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                  className="flex h-9 w-8 shrink-0 items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-[#113142] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                disabled={query.isFetching}
-                aria-label={t('controls.refresh')}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
-              >
-                <RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{t('controls.refresh')}</span>
-              </button>
-
-              {canShowSchedule && (
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={handleDownloadPdf}
-                  disabled={!report || query.isLoading || exportingPdf}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 dark:bg-emerald-500 px-3.5 text-sm font-medium text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+                  onClick={() => query.refetch()}
+                  disabled={query.isFetching}
+                  aria-label={t('controls.refresh')}
+                  title={t('controls.refresh')}
+                  className="inline-flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#234556] bg-white dark:bg-[#071A24] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#113142] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <FileDown className="h-4 w-4" />
-                  <span>{exportingPdf ? t('controls.generatingPdf') : t('controls.downloadPdf')}</span>
+                  <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">{t('controls.refresh')}</span>
                 </button>
-              )}
+
+                {canShowSchedule && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={!report || query.isLoading || exportingPdf}
+                    aria-label={t('controls.downloadPdf')}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 px-3 text-xs sm:text-sm font-semibold text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    <span className="sm:hidden">PDF</span>
+                    <span className="hidden sm:inline">
+                      {exportingPdf ? t('controls.generatingPdf') : t('controls.downloadPdf')}
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -521,16 +526,16 @@ export function MonthlyPaymentOrdersView({
 
       {/* Loading Skeleton */}
       {query.isLoading ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="rounded-xl border border-slate-200/80 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4"
+                className="rounded-2xl border border-slate-200/80 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-3 sm:p-4"
               >
-                <Skeleton height={12} width="55%" />
-                <Skeleton height={24} width="72%" className="mt-2" />
-                <Skeleton height={11} width="65%" className="mt-2" />
+                <Skeleton height={11} width="58%" />
+                <Skeleton height={22} width="65%" className="mt-2" />
+                <Skeleton height={10} width="72%" className="mt-1.5" />
               </div>
             ))}
           </div>
@@ -674,35 +679,27 @@ export function MonthlyPaymentOrdersView({
               </div>
             </div>
           ) : !showBottomIssueBar && report.issued && report.issuedMeta ? (
-            <div className="rounded-xl border border-emerald-200/85 dark:border-emerald-800/60 bg-emerald-50/55 dark:bg-[#08241E] px-4 py-3">
-              <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-                <div className="space-y-0.5 text-xs sm:text-sm">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium text-emerald-900 dark:text-emerald-200">
-                    <Check className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                    <span>
+            <div className="rounded-2xl border border-emerald-200/85 dark:border-emerald-800/60 bg-emerald-50/55 dark:bg-[#08241E] px-3.5 py-3 sm:px-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2 min-w-0">
+                  <Check className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400 mt-0.5" />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs sm:text-sm font-semibold leading-snug text-emerald-900 dark:text-emerald-200">
                       {t('issuance.issuedLine', {
                         month: formatMonthDisplay(report.month, locale),
                         version: report.issuedMeta.version,
                       })}
-                    </span>
-                    <span aria-hidden="true" className="text-emerald-600/60">
-                      ·
-                    </span>
-                    <span className="font-mono text-xs tabular-nums text-emerald-800 dark:text-emerald-300">
-                      {formatDateTime(report.issuedMeta.updatedAt || report.issuedMeta.issuedAt)}
-                    </span>
-                    <span aria-hidden="true" className="text-emerald-600/60">
-                      ·
-                    </span>
-                    <span className="font-mono text-xs text-emerald-800 dark:text-emerald-300">
-                      {report.issuedMeta.issuedByCode}
-                    </span>
-                  </div>
-                  {report.issuedMeta.note && (
-                    <p className="text-xs text-emerald-800/90 dark:text-emerald-200/85 pl-6">
-                      “{report.issuedMeta.note}”
                     </p>
-                  )}
+                    <p className="font-mono text-[11px] font-medium tabular-nums text-emerald-800/85 dark:text-emerald-300/85 truncate">
+                      {formatDateTime(report.issuedMeta.updatedAt || report.issuedMeta.issuedAt)} ·{' '}
+                      {report.issuedMeta.issuedByCode}
+                    </p>
+                    {report.issuedMeta.note && (
+                      <p className="text-xs text-emerald-800/90 dark:text-emerald-200/85 pt-0.5">
+                        “{report.issuedMeta.note}”
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 {report.canIssue && (
@@ -713,7 +710,7 @@ export function MonthlyPaymentOrdersView({
                       setNotifyMembers(true);
                       setIssueDialogOpen((prev) => !prev);
                     }}
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-300/90 dark:border-emerald-700 bg-white dark:bg-[#0B3229] px-3 text-xs font-medium text-emerald-900 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-[#0F4035] transition-colors whitespace-nowrap"
+                    className="inline-flex h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300/90 dark:border-emerald-700 bg-white dark:bg-[#0B3229] px-3.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-[#0F4035] transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>{t('issuance.reissueBtn')}</span>
@@ -833,16 +830,16 @@ export function MonthlyPaymentOrdersView({
             </div>
           )}
 
-          {/* 4-Column Summary KPI Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+          {/* 4-Column Summary KPI Strip (2x2 compact on mobile, 4-col on desktop) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+            <div className="min-w-0 rounded-2xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white/95 dark:bg-[#0B2330] p-3 sm:p-4">
+              <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.totalOrderVolume')}
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">
+              <div className="mt-1 font-mono text-lg sm:text-xl font-extrabold leading-tight tabular-nums text-slate-900 dark:text-slate-50 truncate">
                 {formatMoney(report.summary.totalOrderBeforeP2p, currency)}
               </div>
-              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+              <div className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">
                 {t('kpi.totalOrderSub', {
                   savings: formatMoney(report.summary.totalSavingsDueBeforeP2p, currency),
                   kisti: formatMoney(report.summary.totalKistiDueBeforeP2p, currency),
@@ -850,14 +847,14 @@ export function MonthlyPaymentOrdersView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+            <div className="min-w-0 rounded-2xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white/95 dark:bg-[#0B2330] p-3 sm:p-4">
+              <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.centralPayable')}
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-400">
+              <div className="mt-1 font-mono text-lg sm:text-xl font-extrabold leading-tight tabular-nums text-rose-700 dark:text-rose-400 truncate">
                 {formatMoney(report.summary.totalCentralDue, currency)}
               </div>
-              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <div className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.centralSub', {
                   centralCount: report.summary.membersCentralDue,
                   splitCount: report.summary.membersSplit,
@@ -865,14 +862,14 @@ export function MonthlyPaymentOrdersView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+            <div className="min-w-0 rounded-2xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white/95 dark:bg-[#0B2330] p-3 sm:p-4">
+              <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.p2pAssigned')}
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-sky-700 dark:text-sky-400">
+              <div className="mt-1 font-mono text-lg sm:text-xl font-extrabold leading-tight tabular-nums text-sky-700 dark:text-sky-400 truncate">
                 {formatMoney(report.summary.totalP2pAssigned, currency)}
               </div>
-              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <div className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.p2pSub', {
                   p2pCount: report.summary.membersP2pAssigned,
                   reviewCount: report.summary.membersInReview,
@@ -880,14 +877,14 @@ export function MonthlyPaymentOrdersView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white dark:bg-[#0B2330] p-4">
-              <div className="text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
+            <div className="min-w-0 rounded-2xl border border-slate-200/85 dark:border-[#1E3B4A] bg-white/95 dark:bg-[#0B2330] p-3 sm:p-4">
+              <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.settlementProgress')}
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+              <div className="mt-1 font-mono text-lg sm:text-xl font-extrabold leading-tight tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
                 {report.summary.membersSettled} / {report.summary.totalMembers}
               </div>
-              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              <div className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                 {t('kpi.settlementSub', {
                   openCount:
                     report.summary.membersCentralDue +

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { triggerHaptic } from '../../utils/haptics.ts';
 
@@ -221,78 +220,102 @@ export function PullToRefreshIndicator({
 }: PullToRefreshState) {
   const tCommon = useTranslations('Common');
   const visible = pullDistance > 1 || isRefreshing;
-  const height = isRefreshing ? REFRESH_REST_HEIGHT : pullDistance;
-  const opacity = isRefreshing ? 1 : Math.min(1, pullProgress * 1.15);
-  const scale = isRefreshing ? 1 : 0.72 + 0.28 * pullProgress;
+
+  // Slide down from hidden (-52px) as the user pulls; rest crisply at +12px while refreshing.
+  const translateY = isRefreshing
+    ? 12
+    : visible
+      ? Math.min(68, -48 + pullDistance * 0.96)
+      : -56;
+  const opacity = isRefreshing ? 1 : visible ? Math.min(1, pullProgress * 1.35) : 0;
+  const scale = isRefreshing ? 1 : 0.78 + 0.22 * pullProgress;
+
+  // Single unified circular arc (r=10, circumference ≈ 62.83)
+  const radius = 10;
+  const circumference = 2 * Math.PI * radius;
+  const arcOffset = circumference * (1 - Math.max(0.08, pullProgress * 0.85));
 
   return (
     <div
       aria-live="polite"
       aria-hidden={!visible}
-      style={{
-        height: `${height}px`,
-        transition: isPulling
-          ? 'none'
-          : 'height 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-      }}
-      className="w-full overflow-hidden flex items-center justify-center pointer-events-none select-none shrink-0"
+      className="absolute top-0 inset-x-0 z-30 flex justify-center pointer-events-none select-none print-hidden"
     >
       <div
         role={isRefreshing ? 'status' : undefined}
         aria-label={isRefreshing ? tCommon('loading') : tCommon('refreshPage')}
         style={{
           opacity,
-          transform: `scale(${scale})`,
+          transform: `translate3d(0, ${translateY}px, 0) scale(${scale})`,
           transition: isPulling
-            ? 'none'
-            : 'opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+            ? 'opacity 100ms ease'
+            : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
         }}
-        className={`relative w-10 h-10 rounded-full flex items-center justify-center border backdrop-blur-md transition-colors ${
+        className={`w-9 h-9 rounded-full flex items-center justify-center border backdrop-blur-md transition-colors will-change-transform ${
           isReady || isRefreshing
-            ? 'bg-white/95 dark:bg-[#001E2B]/95 border-emerald-600/35 dark:border-[#00ED64]/55 shadow-[0_6px_18px_-6px_rgba(16,185,129,0.28)] dark:shadow-[0_6px_20px_-6px_rgba(0,237,100,0.28)]'
-            : 'bg-white/90 dark:bg-[#001E2B]/90 border-emerald-600/20 dark:border-[#00ED64]/30 shadow-[0_4px_12px_-6px_rgba(16,185,129,0.18)] dark:shadow-[0_4px_14px_-6px_rgba(0,10,15,0.65)]'
+            ? 'bg-white/95 dark:bg-slate-900/95 border-emerald-500/35 dark:border-emerald-400/45 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.22)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.65)]'
+            : 'bg-white/92 dark:bg-slate-900/92 border-slate-200/90 dark:border-slate-700/80 shadow-[0_6px_16px_-6px_rgba(15,23,42,0.16)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]'
         }`}
       >
-        {isRefreshing ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 rounded-full border-2 border-emerald-500/15 dark:border-emerald-400/15 border-t-emerald-700 border-r-teal-500 dark:border-t-emerald-400 dark:border-r-teal-400 animate-spin"
-            />
-            <RefreshCw
-              className="w-4 h-4 text-emerald-700 dark:text-emerald-400 animate-spin"
-              style={{ animationDuration: '1.15s' }}
-              strokeWidth={2.1}
-              aria-hidden="true"
-            />
-          </>
-        ) : (
-          <>
-            <span
-              aria-hidden="true"
+        <svg
+          viewBox="0 0 28 28"
+          className={`w-6 h-6 ${isRefreshing ? 'animate-spin' : ''}`}
+          style={
+            isRefreshing
+              ? { animationDuration: '0.78s' }
+              : { transform: `rotate(${Math.round(-90 + pullProgress * 220)}deg)` }
+          }
+          fill="none"
+          aria-hidden="true"
+        >
+          {/* Subtle track ring */}
+          <circle
+            cx="14"
+            cy="14"
+            r={radius}
+            stroke="currentColor"
+            strokeWidth="2.5"
+            className="text-emerald-500/15 dark:text-emerald-400/18"
+          />
+          {/* Progress / spinning arc */}
+          <circle
+            cx="14"
+            cy="14"
+            r={radius}
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={isRefreshing ? circumference * 0.28 : arcOffset}
+            className={`transition-colors duration-150 ${
+              isReady || isRefreshing
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-emerald-600/75 dark:text-emerald-400/75'
+            }`}
+          />
+          {/* Subtle center arrowhead only while pulling (clears cleanly when spinning) */}
+          {!isRefreshing && (
+            <path
+              d="M11.5 14L14 16.5L16.5 14M14 11.2V16"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               style={{
-                background: `conic-gradient(currentColor ${Math.round(pullProgress * 360)}deg, transparent 0deg)`,
-                WebkitMask:
-                  'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px))',
-                mask: 'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px))',
+                transformOrigin: '14px 14px',
+                transform: `rotate(${Math.round(90 - pullProgress * 220 + (isReady ? 180 : 0))}deg)`,
+                transition: isPulling ? 'transform 160ms ease' : 'none',
               }}
-              className="absolute inset-0 rounded-full text-emerald-700/70 dark:text-emerald-400/85"
-            />
-            <RefreshCw
-              style={{
-                transform: `rotate(${Math.round(pullProgress * 270)}deg)`,
-              }}
-              className={`w-4 h-4 transition-colors ${
+              className={
                 isReady
-                  ? 'text-emerald-700 dark:text-emerald-400'
+                  ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-slate-500 dark:text-slate-300'
-              }`}
-              strokeWidth={2}
-              aria-hidden="true"
+              }
             />
-          </>
-        )}
+          )}
+        </svg>
       </div>
     </div>
   );
 }
+

@@ -93,12 +93,12 @@ export function PublicScrollViewport({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative min-w-0 min-h-0 w-full flex-1 flex flex-col overflow-hidden">
+      <PullToRefreshIndicator {...pullToRefresh} />
       <div
         ref={scrollRef}
         data-public-scroll-container="true"
         className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle py-1 sm:py-1.5"
       >
-        <PullToRefreshIndicator {...pullToRefresh} />
         <div
           key={pathname}
           className="w-full space-y-6 sm:space-y-8 pb-4 animate__animated animate__fadeInUp animate__faster"
