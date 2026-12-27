@@ -76,7 +76,7 @@ export function BalanceSheetToolbar({
   onExportPdf,
   onPrint,
 }: BalanceSheetToolbarProps) {
-  const t = useTranslations('BalanceSheet');
+  const t = useTranslations('MonthlySheet');
   const tCommon = useTranslations('Common');
 
   return (

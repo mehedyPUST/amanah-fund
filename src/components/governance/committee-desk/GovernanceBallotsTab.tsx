@@ -34,7 +34,7 @@ export function GovernanceBallotsTab({
   onNavigateToVoting,
   onRevealBallot,
 }: GovernanceBallotsTabProps) {
-  const t = useTranslations('CommitteeDesk');
+  const t = useTranslations('ManagerDesk');
   const tVoting = useTranslations('Voting');
 
   return (

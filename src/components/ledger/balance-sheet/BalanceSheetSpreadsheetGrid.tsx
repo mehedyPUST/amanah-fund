@@ -100,7 +100,7 @@ export function BalanceSheetSpreadsheetGrid({
   getClosingNetAmanah,
   getClosingCommentMeta,
 }: BalanceSheetSpreadsheetGridProps) {
-  const t = useTranslations('BalanceSheet');
+  const t = useTranslations('MonthlySheet');
 
   return (
     <div

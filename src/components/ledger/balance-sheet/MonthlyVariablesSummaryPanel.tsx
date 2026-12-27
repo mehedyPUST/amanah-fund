@@ -36,7 +36,7 @@ export function MonthlyVariablesSummaryPanel({
   isCellActive,
   getCellRingClass,
 }: MonthlyVariablesSummaryPanelProps) {
-  const t = useTranslations('BalanceSheet');
+  const t = useTranslations('MonthlySheet');
 
   return (
     <div

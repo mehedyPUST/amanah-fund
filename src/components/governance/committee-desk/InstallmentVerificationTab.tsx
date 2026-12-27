@@ -96,7 +96,7 @@ export function InstallmentVerificationTab({
   onDecision,
   onViewMemberProfile,
 }: InstallmentVerificationTabProps) {
-  const t = useTranslations('CommitteeDesk');
+  const t = useTranslations('ManagerDesk');
 
   return (
     <motion.section

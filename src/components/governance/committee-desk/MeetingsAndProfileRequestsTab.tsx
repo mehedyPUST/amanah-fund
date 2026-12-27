@@ -51,7 +51,7 @@ export function MeetingsAndProfileRequestsTab({
   onReviewProfileRequest,
   onViewMemberProfile,
 }: MeetingsAndProfileRequestsTabProps) {
-  const t = useTranslations('CommitteeDesk');
+  const t = useTranslations('ManagerDesk');
 
   return (
     <motion.div

@@ -84,7 +84,7 @@ export function DashboardHeaderBar({
   onRefresh,
 }: DashboardHeaderBarProps) {
   const tCommon = useTranslations('Common');
-  const tNav = useTranslations('Dashboard.nav');
+  const tNav = useTranslations('Navigation');
   const tDash = useTranslations('Dashboard');
 
   return (

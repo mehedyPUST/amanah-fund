@@ -53,7 +53,7 @@ export function MemberBalanceCardGrid({
   onViewMemberProfile,
   onExitFullScreen,
 }: MemberBalanceCardGridProps) {
-  const t = useTranslations('BalanceSheet');
+  const t = useTranslations('MonthlySheet');
 
   return (
     <div

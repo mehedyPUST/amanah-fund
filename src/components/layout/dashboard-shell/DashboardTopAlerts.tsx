@@ -47,7 +47,7 @@ export function DashboardTopAlerts({
   onDismissVoteAlerts,
 }: DashboardTopAlertsProps) {
   const tDash = useTranslations('Dashboard');
-  const tNav = useTranslations('Dashboard.nav');
+  const tNav = useTranslations('Navigation');
   const tCommon = useTranslations('Common');
 
   const loanDecisionAlerts = notifications.filter(

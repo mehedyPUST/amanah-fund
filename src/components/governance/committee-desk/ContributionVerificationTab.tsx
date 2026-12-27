@@ -70,7 +70,7 @@ export function ContributionVerificationTab({
   onDecision,
   onViewMemberProfile,
 }: ContributionVerificationTabProps) {
-  const t = useTranslations('CommitteeDesk');
+  const t = useTranslations('ManagerDesk');
 
   return (
     <motion.section
