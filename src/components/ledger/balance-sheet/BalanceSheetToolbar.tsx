@@ -204,22 +204,22 @@ export function BalanceSheetToolbar({
       </div>
 
       {/* Month Switcher + Export Controls + Desktop Top-Right Full Screen Toggle */}
-      <div className="flex flex-wrap items-center justify-between md:justify-end gap-1.5 print-hidden">
+      <div className="flex flex-nowrap items-center justify-between md:justify-end gap-1.5 min-w-0 print-hidden">
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900 overflow-hidden shadow-2xs min-w-0">
             <button
               type="button"
               onClick={() => onSelectMonth(shiftMonthKey(selectedMonth, -1))}
               aria-label={t('prevMonthAria')}
-              className="h-8 w-7 sm:w-8 shrink-0 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+              className="h-8 w-6 sm:w-8 shrink-0 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
             >
-              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             </button>
             <select
               value={selectedMonth}
               onChange={(e) => onSelectMonth(e.target.value)}
               aria-label={t('selectMonthAria')}
-              className="h-8 px-1.5 sm:px-2.5 bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer min-w-0"
+              className="h-8 px-1 sm:px-2.5 bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer min-w-0 truncate"
             >
               {monthOptions.map((ym) => (
                 <option key={ym} value={ym} className="bg-white dark:bg-slate-900">
@@ -231,9 +231,9 @@ export function BalanceSheetToolbar({
               type="button"
               onClick={() => onSelectMonth(shiftMonthKey(selectedMonth, 1))}
               aria-label={t('nextMonthAria')}
-              className="h-8 w-7 sm:w-8 shrink-0 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 border-l border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+              className="h-8 w-6 sm:w-8 shrink-0 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-slate-800 border-l border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
             >
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -241,7 +241,7 @@ export function BalanceSheetToolbar({
             <button
               type="button"
               onClick={() => onSelectMonth(currentMonthKey)}
-              className="h-8 px-2 sm:px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/50 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               {t('currentMonthBtn')}
             </button>
@@ -250,17 +250,20 @@ export function BalanceSheetToolbar({
 
         <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 hidden md:block" />
 
-        <div className="flex items-center gap-1.5 shrink-0 ml-auto md:ml-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {canManageGoogleSheet && (
             <button
               type="button"
               onClick={onOpenGoogleSheetModal}
+              aria-label={
+                config?.googleSheetId ? t('googleSheetConnected') : t('googleSheetConnect')
+              }
               title={
                 config?.googleSheetId
                   ? `Connected Google Sheet: ${config.googleSheetTitle || config.googleSheetId}`
                   : 'Connect a Google Sheet to sync this Balance Sheet'
               }
-              className={`h-8 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+              className={`h-8 px-2 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                 config?.googleSheetId
                   ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
                   : 'border-teal-200 dark:border-teal-800/80 bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 hover:bg-teal-50/70 dark:hover:bg-teal-950/40'
@@ -270,7 +273,6 @@ export function BalanceSheetToolbar({
               <span className="hidden sm:inline">
                 {config?.googleSheetId ? t('googleSheetConnected') : t('googleSheetConnect')}
               </span>
-              <span className="sm:hidden">{t('googleSheetShort')}</span>
               {config?.googleSheetId && (
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
               )}
@@ -281,9 +283,9 @@ export function BalanceSheetToolbar({
             type="button"
             onClick={onExportCsv}
             disabled={!sheet}
-            className="h-8 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="h-8 px-2 sm:px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-emerald-50/70 dark:hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <span>CSV</span>
           </button>
 
@@ -291,9 +293,9 @@ export function BalanceSheetToolbar({
             type="button"
             onClick={onExportPdf}
             disabled={!sheet}
-            className="h-8 px-2.5 sm:px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-2xs disabled:opacity-50 inline-flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
+            className="h-8 px-2 sm:px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-semibold shadow-2xs disabled:opacity-50 inline-flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
           >
-            <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>PDF</span>
           </button>
 
