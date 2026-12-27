@@ -59,43 +59,44 @@ export function MemberBalanceCardGrid({
     <div
       className={`${
         isFullScreen
-          ? 'flex-1 min-h-0 overflow-y-auto px-2.5 sm:px-4 pb-4'
-          : 'px-2.5 sm:px-3 pb-3 sm:pb-4'
+          ? 'flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 pb-4 pt-2.5'
+          : 'px-0 md:px-3 pb-3 md:pb-4 md:pt-3'
       }`}
     >
       {/* Compact Period Totals Strip + Search + Status Filter */}
       <div className="p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 rounded-2xl border border-slate-200/85 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/90">
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 text-xs">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
           <div className="min-w-0 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-2 sm:px-3">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-              {shortMonthLabel} {t('mobileCardsCollected')}
+            <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
+              <span className="hidden sm:inline">{shortMonthLabel} </span>
+              {t('mobileCardsCollected')}
             </div>
-            <div className="font-mono tabular-nums font-bold text-sm text-emerald-700 dark:text-emerald-400 truncate">
+            <div className="font-mono tabular-nums font-extrabold text-[15px] sm:text-base leading-tight text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
               {formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
             </div>
-            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-medium font-mono tabular-nums leading-tight text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {collectionRatePct}% · {filterCounts.paid}/{rows.length}
             </div>
           </div>
           <div className="min-w-0 rounded-xl bg-slate-50/90 dark:bg-slate-900/55 px-2.5 py-2 sm:px-3">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
               {t('colClosingSavings')}
             </div>
-            <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+            <div className="font-mono tabular-nums font-extrabold text-[15px] sm:text-base leading-tight text-slate-900 dark:text-slate-100 mt-0.5 truncate">
               {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
             </div>
-            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-medium font-mono tabular-nums leading-tight text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {t('mobileCardsTargetPerMember', { amount: formatMoney(monthlyTarget, ccy) })}
             </div>
           </div>
           <div className="min-w-0 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 px-2.5 py-2 sm:px-3">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
               {t('colClosingDue')}
             </div>
-            <div className="font-mono tabular-nums font-bold text-sm text-amber-700 dark:text-amber-400 truncate">
+            <div className="font-mono tabular-nums font-extrabold text-[15px] sm:text-base leading-tight text-amber-700 dark:text-amber-400 mt-0.5 truncate">
               {formatMoney(sheet.thisMonthSummary.dueHasanaAmount, ccy)}
             </div>
-            <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-medium font-mono tabular-nums leading-tight text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {t('repaidShort', { amount: formatMoney(sheet.thisMonthRepaidAmount, ccy) })}
             </div>
           </div>
@@ -165,7 +166,7 @@ export function MemberBalanceCardGrid({
       </div>
 
       {/* Adaptive card grid: 1 col phone · 2 col tablet/desktop · 3 col ultra-wide only */}
-      <div className="py-3 sm:py-4 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3 sm:gap-3.5 [grid-auto-rows:1fr]">
+      <div className="pt-2.5 sm:pt-3 pb-1 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-2.5 sm:gap-3.5 [grid-auto-rows:1fr]">
         {cardRows.length === 0 ? (
           <div className="sm:col-span-2 2xl:col-span-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-8 text-center">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -277,7 +278,7 @@ export function MemberBalanceCardGrid({
                       className="min-w-0 text-left cursor-pointer group/name"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-bold text-slate-900 dark:text-slate-50 group-hover/name:text-emerald-700 dark:group-hover/name:text-emerald-400 truncate">
+                        <span className="text-[15px] font-bold leading-snug tracking-tight text-slate-900 dark:text-slate-50 group-hover/name:text-emerald-700 dark:group-hover/name:text-emerald-400 truncate">
                           {row.serialNo}. {row.name}
                         </span>
                         {isSelfRow && (
@@ -286,7 +287,7 @@ export function MemberBalanceCardGrid({
                           </span>
                         )}
                       </div>
-                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-[11px] font-medium font-mono text-slate-500 dark:text-slate-400 truncate">
                         {row.memberCode}
                         {row.mobile && row.mobile !== '—' ? ` · ${row.mobile}` : ''}
                       </div>
@@ -294,7 +295,7 @@ export function MemberBalanceCardGrid({
                   </div>
 
                   <div
-                    className={`inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap shrink-0 pt-0.5 ${statusMeta.cls}`}
+                    className={`inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 pt-0.5 ${statusMeta.cls}`}
                   >
                     <StatusIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{statusMeta.label}</span>
@@ -302,25 +303,25 @@ export function MemberBalanceCardGrid({
                 </div>
 
                 {/* Primary Balances: Total Contribution, Due Qard Hasan, Net Amanah Balance */}
-                <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardTotalContribution')}
                     </div>
-                    <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-50 mt-0.5 truncate">
+                    <div className="font-mono tabular-nums font-extrabold text-base leading-tight text-slate-900 dark:text-slate-50 mt-1 truncate">
                       {formatMoney(totalContrib, ccy)}
                     </div>
-                    <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-normal font-mono tabular-nums leading-tight text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                       {t('openingShort')}: {formatMoney(row.previousSummary.contributionAmount, ccy)}
                     </div>
                   </div>
 
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardDueQardHasan')}
                     </div>
                     <div
-                      className={`font-mono tabular-nums font-bold text-sm mt-0.5 truncate ${
+                      className={`font-mono tabular-nums font-extrabold text-base leading-tight mt-1 truncate ${
                         dueQardHasan > 0
                           ? 'text-amber-700 dark:text-amber-400'
                           : 'text-emerald-700 dark:text-emerald-400'
@@ -328,7 +329,7 @@ export function MemberBalanceCardGrid({
                     >
                       {formatMoney(dueQardHasan, ccy)}
                     </div>
-                    <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-normal font-mono tabular-nums leading-tight text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                       {row.thisMonth.repaidAmount > 0
                         ? t('repaidShort', { amount: formatMoney(row.thisMonth.repaidAmount, ccy) })
                         : row.thisMonth.qardHasanAmount > 0
@@ -338,59 +339,59 @@ export function MemberBalanceCardGrid({
                   </div>
 
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardNetAmanahBalance')}
                     </div>
                     <div
-                      className={`font-mono tabular-nums font-bold text-sm mt-0.5 truncate ${
+                      className={`font-mono tabular-nums font-extrabold text-base leading-tight mt-1 truncate ${
                         netAmanahBalance > 0
                           ? 'text-emerald-700 dark:text-emerald-400'
                           : netAmanahBalance < 0
                             ? 'text-rose-700 dark:text-rose-400'
-                            : 'text-slate-600 dark:text-slate-400'
+                            : 'text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       {netAmanahBalance < 0
                         ? `−${formatMoney(Math.abs(netAmanahBalance), ccy)}`
                         : formatMoney(netAmanahBalance, ccy)}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-normal leading-tight text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                       {t('cardNetFormulaHint')}
                     </div>
                   </div>
                 </div>
 
                 {/* 2x2 Monthly & Overall Status Matrix */}
-                <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
                   {/* This Month Contribution - Due / Paid */}
                   <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardThisMonthContrib', { month: shortMonthLabel })}
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0 text-xs">
                       {row.contributionStatus === 'paid' ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusPaid')} · {formatMoney(contribPaidThisMonth, ccy)}
                           </span>
                         </span>
                       ) : row.contributionStatus === 'pending' ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-400 truncate">
                           <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusPending')} · {formatMoney(row.contributionPendingAmount || row.contributionTarget, ccy)}
                           </span>
                         </span>
                       ) : row.contributionStatus === 'partial' ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-400 truncate">
                           <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusDue')} · {formatMoney(contribDueThisMonth, ccy)}
                           </span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-700 dark:text-rose-400 truncate">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusDue')} · {formatMoney(contribDueThisMonth || row.contributionTarget, ccy)}
@@ -402,12 +403,12 @@ export function MemberBalanceCardGrid({
 
                   {/* This Month Qard Hasan Installment - Due / Paid */}
                   <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardThisMonthQardInst', { month: shortMonthLabel })}
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0 text-xs">
                       {instStatus === 'paid' ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusPaid')}
@@ -415,7 +416,7 @@ export function MemberBalanceCardGrid({
                           </span>
                         </span>
                       ) : instStatus === 'pending' ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-400 truncate">
                           <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusPending')}
@@ -423,7 +424,7 @@ export function MemberBalanceCardGrid({
                           </span>
                         </span>
                       ) : instStatus === 'due' || instStatus === 'partial' ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-700 dark:text-rose-400 truncate">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('statusDue')}
@@ -440,17 +441,17 @@ export function MemberBalanceCardGrid({
 
                   {/* Overall Contribution - Number of Due or Clear */}
                   <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardOverallContrib')}
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0 text-xs">
                       {overallContribDueCount === 0 ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{t('statusClear')}</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-700 dark:text-rose-400 truncate">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('dueCountMonths', { count: overallContribDueCount })}
@@ -465,17 +466,17 @@ export function MemberBalanceCardGrid({
 
                   {/* Overall Qard Hasan - Number of Due or Clear */}
                   <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[11px] font-medium leading-tight text-slate-500 dark:text-slate-400 truncate">
                       {t('cardOverallQard')}
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
+                    <div className="mt-1 flex items-center justify-between gap-1 min-w-0 text-xs">
                       {overallQardDueCount === 0 ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{t('statusClear')}</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
+                        <span className="inline-flex items-center gap-1 font-bold text-rose-700 dark:text-rose-400 truncate">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">
                             {t('dueCountInstallments', { count: overallQardDueCount })}
@@ -491,7 +492,7 @@ export function MemberBalanceCardGrid({
 
                 {/* Card Footer: Target/Qard Note + Inspect Details Button */}
                 <div className="mt-auto flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                  <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate min-w-0">
+                  <div className="text-[11px] font-medium font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate min-w-0">
                     {row.previousSummary.qardHasanAmount > 0
                       ? `${t('prevQardShort')}: ${formatMoney(row.previousSummary.qardHasanAmount, ccy)}`
                       : t('showingCardSummary', { month: shortMonthLabel })}
