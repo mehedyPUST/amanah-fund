@@ -210,16 +210,6 @@ export function MyAmanahView({
     if (loading || !overview) {
       return (
         <div className="space-y-4 sm:space-y-5">
-          <div className="amanah-card-emerald border rounded-xl sm:rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-2 flex-1">
-              <Skeleton width={240} height={16} />
-              <Skeleton width="65%" height={12} />
-            </div>
-            <div className="flex gap-2.5">
-              <Skeleton width={136} height={36} borderRadius={8} />
-              <Skeleton width={150} height={36} borderRadius={8} />
-            </div>
-          </div>
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             {[1, 2, 3, 4].map((i) => (
               <div
@@ -271,34 +261,6 @@ export function MyAmanahView({
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        {/* Quick Standing Action Strip */}
-        <section className="amanah-card-emerald border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
-          <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
-            {t('quickActionsSummary')}
-          </p>
-
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => handleSelectTab('savings')}
-              className={`min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700/70 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${!(onOpenLoanModal && isEligible) ? 'col-span-2 sm:col-span-1' : ''}`}
-            >
-              <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-              <span className="truncate">{t('makeContribution')}</span>
-            </button>
-            {onOpenLoanModal && isEligible && (
-              <button
-                type="button"
-                onClick={onOpenLoanModal}
-                className="min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('applyQardHasan')}</span>
-              </button>
-            )}
-          </div>
-        </section>
-
         {/* Primary KPI Grid */}
         <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
@@ -772,24 +734,55 @@ export function MyAmanahView({
         {activeTab === 'overview' && renderOverviewPanel()}
 
         {activeTab === 'savings' && (
-          <ContributionsView
-            contributions={contributions}
-            config={overview?.config || null}
-            user={user}
-            loading={contributionsLoading}
-            summaryLoading={loading}
-            poolApprovedTotal={overview?.treasury.totalContributionsPool}
-            poolApprovedCount={overview?.treasury.approvedContributionsCount}
-            ownApprovedTotalFromServer={overview?.personal.totalContributed}
-            ownApprovedCountFromServer={overview?.personal.approvedContributionsCount}
-            initialBillingMonth={initialBillingMonth}
-            initialP2pRequest={contribP2pRequest}
-            initialOpenCentralRequest={contribCentralRequest}
-            hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
-            smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
-            onViewMemberProfile={onViewMemberProfile}
-            onRefresh={onRefresh}
-          />
+          <div className="space-y-4 sm:space-y-5">
+            {!isAdminOnly && overview && (
+              <section className="amanah-card-emerald border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-4 sm:p-5 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+                <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {t('quickActionsSummary')}
+                </p>
+
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handlePayCentralSavings()}
+                    className={`min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700/70 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${!(onOpenLoanModal && overview.personal.eligibility.eligible) ? 'col-span-2 sm:col-span-1' : ''}`}
+                  >
+                    <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t('makeContribution')}</span>
+                  </button>
+                  {onOpenLoanModal && overview.personal.eligibility.eligible && (
+                    <button
+                      type="button"
+                      onClick={onOpenLoanModal}
+                      className="min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t('applyQardHasan')}</span>
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+            <ContributionsView
+              contributions={contributions}
+              config={overview?.config || null}
+              user={user}
+              loading={contributionsLoading}
+              summaryLoading={loading}
+              poolApprovedTotal={overview?.treasury.totalContributionsPool}
+              poolApprovedCount={overview?.treasury.approvedContributionsCount}
+              ownApprovedTotalFromServer={overview?.personal.totalContributed}
+              ownApprovedCountFromServer={overview?.personal.approvedContributionsCount}
+              initialBillingMonth={initialBillingMonth}
+              initialP2pRequest={contribP2pRequest}
+              initialOpenCentralRequest={contribCentralRequest}
+              onDepositModalClose={() => setContribCentralRequest(null)}
+              hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
+              smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
+              onViewMemberProfile={onViewMemberProfile}
+              onRefresh={onRefresh}
+            />
+          </div>
         )}
 
         {activeTab === 'qard-hasan' && (
