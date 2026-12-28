@@ -35,6 +35,7 @@ import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/mod
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
 import { AdminMemberSheetTable } from '../admin/AdminMemberSheetTable.tsx';
+import { AdminSignatureSheetView } from '../admin/AdminSignatureSheetView.tsx';
 import { AdminUserManagementPanel } from '../admin/AdminUserManagementPanel.tsx';
 import {
   AdminDeleteMemberOtpModal,
@@ -105,7 +106,7 @@ export function MemberRegistrySection({
   const isStaff = user.role === 'admin' || isCommitteeStaff;
   const isAdmin = user.role === 'admin';
 
-  const [activeTab, setActiveTab] = useState<'manage' | 'sheet'>('manage');
+  const [activeTab, setActiveTab] = useState<'manage' | 'sheet' | 'signatures'>('manage');
   const [declineTarget, setDeclineTarget] = useState<DeleteMemberOtpTarget | null>(null);
 
   useEffect(() => {
@@ -115,20 +116,21 @@ export function MemberRegistrySection({
     }
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('tab') === 'sheet') {
-        setActiveTab('sheet');
+      const tab = params.get('tab');
+      if (tab === 'sheet' || tab === 'signatures') {
+        setActiveTab(tab);
       }
     }
   }, [isAdmin]);
 
   const handleSelectTab = useCallback(
-    (nextTab: 'manage' | 'sheet') => {
-      if (!isAdmin && nextTab === 'sheet') return;
+    (nextTab: 'manage' | 'sheet' | 'signatures') => {
+      if (!isAdmin && nextTab !== 'manage') return;
       setActiveTab(nextTab);
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
-        if (nextTab === 'sheet') {
-          url.searchParams.set('tab', 'sheet');
+        if (nextTab === 'sheet' || nextTab === 'signatures') {
+          url.searchParams.set('tab', nextTab);
         } else {
           url.searchParams.delete('tab');
         }
@@ -454,7 +456,7 @@ export function MemberRegistrySection({
           <div
             role="tablist"
             aria-label={t('eyebrow')}
-            className="inline-flex items-center p-1 rounded-xl border border-teal-200/80 dark:border-teal-800/70 bg-white/80 dark:bg-slate-950/55 shrink-0 self-start lg:self-auto"
+            className="inline-flex items-center p-1 rounded-xl border border-teal-200/80 dark:border-teal-800/70 bg-white/80 dark:bg-slate-950/55 shrink-0 self-start lg:self-auto max-w-full overflow-x-auto"
           >
             <button
               type="button"
@@ -484,6 +486,20 @@ export function MemberRegistrySection({
               <Sheet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t('tabSheet')}</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'signatures'}
+              onClick={() => handleSelectTab('signatures')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                activeTab === 'signatures'
+                  ? 'bg-[#065f46] text-white shadow-2xs dark:bg-[#00684A]'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{locale === 'bn' ? 'স্বাক্ষর শিট' : 'Signature Sheet'}</span>
+            </button>
           </div>
         )}
       </section>
@@ -494,6 +510,12 @@ export function MemberRegistrySection({
           currentUser={user}
           loading={loading}
           onViewMemberProfile={onViewMemberProfile}
+        />
+      ) : isAdmin && activeTab === 'signatures' ? (
+        <AdminSignatureSheetView
+          members={members}
+          loading={loading}
+          isBengali={locale === 'bn'}
         />
       ) : (
       <div className="space-y-6">
